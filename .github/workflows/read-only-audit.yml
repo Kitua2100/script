@@ -1,0 +1,45 @@
+name: Read-only installer audit
+
+on:
+  push:
+    branches:
+      - audit/read-only-shell-tests-2026-12-29
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shell-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out audit branch
+        uses: actions/checkout@v4
+
+      - name: Validate Bash syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' files < <(find . -type f -name '*.sh' -not -path './.git/*' -print0)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No shell scripts found"
+            exit 1
+          fi
+          printf 'Checking %s shell scripts\n' "${#files[@]}"
+          for file in "${files[@]}"; do
+            echo "::group::bash -n $file"
+            bash -n "$file"
+            echo "::endgroup::"
+          done
+
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+
+      - name: Run ShellCheck
+        shell: bash
+        run: |
+          set -uo pipefail
+          mapfile -d '' files < <(find . -type f -name '*.sh' -not -path './.git/*' -print0)
+          shellcheck --severity=warning "${files[@]}"
